@@ -3385,18 +3385,42 @@ AI를 참고 자료로 활용하는 것과 AI에게 생각을 위탁하는 것 �
             msg.style.display = 'block';
           } else {
             const d = doc.data();
-            const summaries = (d.summaries||[]).map((s,i)=>`
-              <div style="margin-bottom:8px;">
-                <span style="font-size:11px;font-weight:700;color:#e07b39;">문단 ${i+1} 요약</span>
-                <div style="font-size:13px;margin-top:3px;line-height:1.6;">${esc(s)}</div>
-              </div>`).join('');
+            // 문단 요약: para1~paraN 개별 필드 우선, 없으면 summaries 배열
+            let paraHtml = '';
+            const paraCount = d.paraCount || 0;
+            if(d.para1) {
+              for(let i=1; i<=Math.max(paraCount,4); i++){
+                if(!d['para'+i]) break;
+                paraHtml += `<div style="margin-bottom:8px;">
+                  <span style="font-size:11px;font-weight:700;color:#e07b39;">문단 ${i} 요약</span>
+                  <div style="font-size:13px;margin-top:3px;line-height:1.6;">${esc(d['para'+i])}</div>
+                </div>`;
+              }
+            } else {
+              paraHtml = (d.summaries||[]).map((s,i)=>`
+                <div style="margin-bottom:8px;">
+                  <span style="font-size:11px;font-weight:700;color:#e07b39;">문단 ${i+1} 요약</span>
+                  <div style="font-size:13px;margin-top:3px;line-height:1.6;">${esc(s)}</div>
+                </div>`).join('');
+            }
             content.innerHTML = `
               <div style="border-top:1px solid var(--border,#eee);padding-top:12px;">
                 <div style="font-size:12px;font-weight:700;color:var(--muted,#888);margin-bottom:10px;">📌 ${esc(code)} 채점지</div>
-                ${summaries}
-                ${d.topic ? `<div style="margin-top:10px;padding:10px;background:var(--bg2,#f8f4ee);border-radius:8px;">
-                  <span style="font-size:11px;font-weight:700;color:#e07b39;">주제</span>
+                ${d.topic ? `<div style="margin-bottom:12px;padding:10px;background:var(--bg2,#f8f4ee);border-radius:8px;">
+                  <span style="font-size:11px;font-weight:700;color:#e07b39;">주제문</span>
                   <div style="font-size:13px;margin-top:4px;line-height:1.6;">${esc(d.topic)}</div>
+                  ${d.topicPoints ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border,#eee);">
+                    <span style="font-size:11px;font-weight:700;color:var(--muted,#888);">채점 포인트</span>
+                    <div style="font-size:12px;margin-top:4px;line-height:1.8;white-space:pre-line;color:var(--fg2,#555);">${esc(d.topicPoints)}</div>
+                  </div>` : ''}
+                </div>` : ''}
+                ${paraHtml ? `<div style="margin-bottom:12px;">
+                  <span style="font-size:11px;font-weight:700;color:#e07b39;">문단별 요약</span>
+                  <div style="margin-top:6px;">${paraHtml}</div>
+                </div>` : ''}
+                ${d.analysisPoints ? `<div style="padding:10px;background:var(--bg2,#f8f4ee);border-radius:8px;border-left:3px solid #e07b39;">
+                  <span style="font-size:11px;font-weight:700;color:#e07b39;">분석 포인트</span>
+                  <div style="font-size:12px;margin-top:4px;line-height:1.8;white-space:pre-line;color:var(--fg2,#555);">${esc(d.analysisPoints)}</div>
                 </div>` : ''}
               </div>`;
             content.style.display = 'block';
