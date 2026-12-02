@@ -918,6 +918,9 @@ const ESSAY_LIST = [
   }
 
   // ---------- student gate ----------
+  // PIN 적용 기수: 19기 제외
+  function isPinGrade(name){ return /^(00|22|23|24)기/.test(name||''); }
+
   function renderStudentGate(){
     shell.innerHTML = `
       ${topbar(`<button id="home">처음으로</button>`)}
@@ -953,6 +956,15 @@ const ESSAY_LIST = [
       nmErr.textContent = '';
       state.loading = true;
       await loadConfig();
+      // PIN 기수라면 먼저 record를 읽어 PIN 확인
+      if(isPinGrade(v)){
+        const rec = await loadRecord(v);
+        if(rec.pin){
+          state.loading = false;
+          renderPinGate(v, rec);
+          return;
+        }
+      }
       await ensureStudent(v);
       state.studentName = v;
       state.record = await loadRecord(v);
@@ -962,6 +974,88 @@ const ESSAY_LIST = [
     };
     document.getElementById('go').onclick = submit;
     nm.addEventListener('keydown', e => { if(e.key==='Enter') submit(); });
+  }
+
+  function renderPinGate(name, rec){
+    shell.innerHTML = `
+      ${topbar(`<button id="home">처음으로</button>`)}
+      <div class="container">
+        <div class="gate">
+          <h2 class="serif">🔒 PIN 확인</h2>
+          <p class="hint"><b>${esc(name)}</b>님의 기록장에는 PIN이 설정되어 있어요.</p>
+          <div class="field">
+            <label>PIN 번호</label>
+            <input id="pin-input" type="password" inputmode="numeric" placeholder="PIN 입력" maxlength="20" autocomplete="current-password" />
+          </div>
+          <div id="pin-err" style="color:var(--clay);font-size:13px;min-height:18px;margin-bottom:4px;"></div>
+          <button class="btn btn-primary btn-block" id="pin-go">열기</button>
+          <button class="btn btn-block" id="pin-back" style="margin-top:8px;background:transparent;color:var(--ink-soft);border:1px solid var(--border);">다른 이름으로</button>
+        </div>
+      </div>`;
+    document.getElementById('home').onclick = () => { state.role=null; clearSession(); render(); };
+    document.getElementById('pin-back').onclick = () => renderStudentGate();
+    const pinInput = document.getElementById('pin-input');
+    const pinErr = document.getElementById('pin-err');
+    pinInput.focus();
+    const tryPin = async () => {
+      const entered = pinInput.value;
+      if(!entered){ pinErr.textContent = 'PIN을 입력해 주세요.'; return; }
+      if(entered !== rec.pin){ pinErr.textContent = 'PIN이 틀렸어요.'; pinInput.value=''; pinInput.focus(); return; }
+      await ensureStudent(name);
+      state.studentName = name;
+      state.record = rec;
+      state.tab = cfg().sections[0]?.key || 'daily';
+      saveSession();
+      render();
+    };
+    document.getElementById('pin-go').onclick = tryPin;
+    pinInput.addEventListener('keydown', e => { if(e.key==='Enter') tryPin(); });
+  }
+
+  function renderPinModal(){
+    const name = state.studentName;
+    const hasPIN = !!(state.record && state.record.pin);
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;';
+    overlay.innerHTML = `
+      <div style="background:var(--surface);border-radius:14px;padding:24px;width:100%;max-width:360px;box-shadow:0 8px 32px rgba(0,0,0,.18);">
+        <h3 style="margin:0 0 6px;font-size:17px;">${hasPIN ? 'PIN 변경 / 삭제' : 'PIN 설정'}</h3>
+        <p style="font-size:13px;color:var(--ink-soft);margin:0 0 16px;">PIN을 설정하면 이름 입력 후 PIN을 알아야 기록장에 들어올 수 있어요.</p>
+        ${hasPIN ? `<div class="field"><label>현재 PIN</label><input id="pin-cur" type="password" inputmode="numeric" placeholder="현재 PIN" maxlength="20" /></div>` : ''}
+        <div class="field"><label>새 PIN${hasPIN?'':' (숫자 4자리 권장)'}</label><input id="pin-new" type="password" inputmode="numeric" placeholder="${hasPIN?'새 PIN (비우면 PIN 삭제)':'PIN 입력'}" maxlength="20" /></div>
+        <div class="field"><label>PIN 확인</label><input id="pin-new2" type="password" inputmode="numeric" placeholder="PIN 재입력" maxlength="20" /></div>
+        <div id="pin-modal-err" style="color:var(--clay);font-size:13px;min-height:18px;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:8px;">
+          <button id="pin-cancel" class="btn btn-block" style="flex:1;background:transparent;border:1px solid var(--border);color:var(--ink-soft);">취소</button>
+          <button id="pin-save" class="btn btn-primary btn-block" style="flex:2;">${hasPIN?'변경':'설정'}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const err = overlay.querySelector('#pin-modal-err');
+    overlay.querySelector('#pin-cancel').onclick = () => overlay.remove();
+    overlay.onclick = e => { if(e.target===overlay) overlay.remove(); };
+    overlay.querySelector('#pin-save').onclick = async () => {
+      const curEl = overlay.querySelector('#pin-cur');
+      const newVal = overlay.querySelector('#pin-new').value;
+      const new2Val = overlay.querySelector('#pin-new2').value;
+      if(hasPIN){
+        if(!curEl.value){ err.textContent='현재 PIN을 입력해 주세요.'; return; }
+        if(curEl.value !== state.record.pin){ err.textContent='현재 PIN이 틀렸어요.'; curEl.value=''; curEl.focus(); return; }
+      }
+      if(newVal !== new2Val){ err.textContent='PIN이 일치하지 않아요.'; return; }
+      const freshRec = await loadRecord(name);
+      if(newVal){ freshRec.pin = newVal; } else { delete freshRec.pin; }
+      const ok = await saveRecord(name, freshRec);
+      if(ok){
+        state.record = freshRec;
+        overlay.remove();
+        toast(newVal ? 'PIN이 설정되었어요.' : 'PIN이 삭제되었어요.');
+      }
+    };
+    setTimeout(() => {
+      const first = overlay.querySelector('#pin-cur') || overlay.querySelector('#pin-new');
+      if(first) first.focus();
+    }, 50);
   }
 
   // ---------- student app ----------
@@ -984,14 +1078,16 @@ const ESSAY_LIST = [
   }
 
   function renderStudentApp(){
+    const pinBtn = isPinGrade(state.studentName) ? `<button id="pin-mgr">🔒 PIN</button>` : '';
     shell.innerHTML = `
-      ${topbar(`<span>${esc(state.studentName)}님</span><button id="switch-name">이름 바꾸기</button><button id="home">처음으로</button>`)}
+      ${topbar(`<span>${esc(state.studentName)}님</span>${pinBtn}<button id="switch-name">이름 바꾸기</button><button id="home">처음으로</button>`)}
       <div class="container">
         ${tabsHtml()}
         <div class="panel" id="panel"></div>
       </div>`;
     document.getElementById('home').onclick = () => { state.role=null; state.studentName=null; clearSession(); render(); };
     document.getElementById('switch-name').onclick = () => { state.studentName=null; state.record=null; saveSession(); render(); };
+    if(isPinGrade(state.studentName)) document.getElementById('pin-mgr').onclick = () => renderPinModal();
     shell.querySelectorAll('.tabbtn').forEach(b=>{
       b.onclick = async () => {
         state.tab = b.dataset.tab;
