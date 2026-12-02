@@ -1331,6 +1331,23 @@ const ESSAY_LIST = [
   // article2 는 23기 전용 두 번째 읽기 자료 (없으면 생략)
   const FREE_TOPICS = [
     {
+      weekKey: '2026-W49',
+      grades: ['23기'],
+      deadlines: { '23기': '2026-12-02' },
+      topic: `글을 읽고, 필자의 핵심 주장을 한 문단으로 요약한 뒤, 그 주장에 대한 나의 입장과 경험을 써 보세요. (1단락: 필자의 주장 요약 — "이 글에서 저자는 ~을 주장한다"로 시작 / 2단락: 나의 입장 — 동의 또는 비동의, 이유 2~3가지 / 3단락: 내 경험 — 말 한마디가 나를 바꾸거나 상처를 준 순간, 또는 바꾸고 싶은 나의 말 습관 / 4단락: 마무리 — 앞으로 내가 쓰고 싶은 말, 나를 표현하고 싶은 언어 / 500자 이상)`,
+      article: `말이 사람을 만든다 — 언어가 우리를 형성하는 방식
+
+"넌 왜 이렇게 덤벙대니?" 한 번 들은 말이 오래 남는다. 어릴 때 반복해서 들은 말은 어느 순간 자신을 설명하는 언어가 된다. '나는 덤벙대는 사람'이라고 스스로 믿기 시작하면, 실제로 그런 행동이 늘어난다. 말은 단순히 생각을 전달하는 도구가 아니다. 말은 생각 자체를 만들어 낸다.
+
+언어학자들은 오래전부터 이 현상을 연구해 왔다. 사람들이 사용하는 언어의 구조가 세계를 인식하는 방식에 영향을 미친다는 것이다. 색을 구분하는 단어가 많은 언어를 쓰는 사람은 더 많은 색의 차이를 지각하고, 방향 표현이 발달한 언어를 쓰는 사람은 공간 감각이 더 예민하다. 우리가 무엇을 얼마나 잘 말할 수 있는지가, 그것을 얼마나 잘 생각할 수 있는지와 연결된다.
+
+이 원리는 일상에서도 그대로 작동한다. "나는 못해"와 "나는 아직 못해"는 한 단어 차이지만, 자신에 대한 이야기는 완전히 달라진다. "짜증나"와 "지금 내가 원하는 게 안 되어서 답답하다"는 같은 감정처럼 보이지만, 후자를 말하는 사람은 자신의 감정을 더 정확하게 이해하고 대처할 가능성이 높다. 감정을 표현하는 어휘가 풍부할수록 감정을 조절하는 능력도 올라간다는 연구 결과도 있다.
+
+타인의 말이 우리를 만들기도 하지만, 우리가 스스로에게 하는 말도 마찬가지다. 심리학에서는 이를 '자기 대화(self-talk)'라고 부른다. 머릿속에서 혼자 되뇌는 말의 패턴이 자존감과 행동 방식을 형성한다. "나는 어차피 안 돼"를 반복하는 사람과 "이번엔 힘들었지만, 다음엔 다르게 해볼 수 있어"를 반복하는 사람은 같은 실패 앞에서도 전혀 다른 방향으로 나아간다.
+
+말을 바꾼다는 것은 단순한 긍정의 연습이 아니다. 자신을 더 정확하게, 더 넓게 표현하는 연습이다. 나를 설명하는 언어가 넓어질수록, 내가 될 수 있는 사람의 범위도 넓어진다.`,
+    },
+    {
       weekKey: '2026-W46',
       deadlines: { '22기': '2026-11-20', '23기': '2026-11-20', '24기': '2026-11-20' },
       topic: `이번 주에는 기사 원문과 "AI가 만든 요약문"이 함께 있어요. 요약문에는 원문과 다른 내용이 몇 군데 숨어 있습니다. 원문을 먼저 끝까지 읽고, 요약문과 한 문장씩 대조해 보세요. 그리고 "AI가 만든 요약을 그대로 믿고 써도 되는가?"에 대한 자신의 입장을, 직접 찾은 오류를 근거로 써 보세요. (1단락: 내가 직접 쓴 원문 요약 / 2단락: AI 요약을 믿어도 되는가에 대한 입장 / 3단락: "요약문은 ~, 원문은 ~" 대조 / 4단락: AI 요약을 쓸 때 나의 원칙, 600자 이상)`,
@@ -1456,10 +1473,12 @@ AI를 참고 자료로 활용하는 것과 AI에게 생각을 위탁하는 것 �
     frees.forEach(e=>{ freeMap[e.weekKey]=e; });
     const is23 = studentGrade()==='23기';
     const curWk = getWeekKey(todayStr());
-    const topics = [...FREE_TOPICS].reverse(); // 최신순
-    const totalTopics = FREE_TOPICS.length;
-    // 회차 번호: FREE_TOPICS는 최신순이므로 역순 인덱스
-    const roundNumOf = wk => totalTopics - FREE_TOPICS.findIndex(t=>t.weekKey===wk.replace(/-2$/,''));
+    const grade = studentGrade();
+    const filteredTopics = FREE_TOPICS.filter(t => !t.grades || t.grades.includes(grade));
+    const topics = [...filteredTopics].reverse(); // 최신순
+    const totalTopics = filteredTopics.length;
+    // 회차 번호: filteredTopics 기준
+    const roundNumOf = wk => totalTopics - filteredTopics.findIndex(t=>t.weekKey===wk.replace(/-2$/,''));
 
     const structureGuide = `
       <div style="background:var(--paper);border:1px solid var(--paper-line);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12.5px;line-height:1.8;color:var(--ink);">
